@@ -17,8 +17,8 @@
     <Company>ChaoticDreams</Company>
     <Description>Lightweight, DRY generic client provider SDK for .NET 10 with built-in Slack notification and messaging support.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ManuelSaleta/SimpleSDK</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/ManuelSaleta/SimpleSDK</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ManuelSaleta/simple-sdk</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ManuelSaleta/simple-sdk</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>sdk;slack;notifications;messaging;httpclient;homelab;dotnet;csharp</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
