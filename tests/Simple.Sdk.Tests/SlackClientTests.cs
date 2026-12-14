@@ -220,6 +220,81 @@ public class SlackClientTests
             .Be("https://slack.com/api/conversations.replies?channel=C12345&limit=5&ts=1700000000.000050");
     }
 
+    [Fact]
+    public async Task PostAsync_ViaBotToken_WhenTransportYieldsBeforeReadingContent_DoesNotDisposeJsonContentEarly()
+    {
+        var handler = new MockHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"ok":true,"channel":"C12345","ts":"1700000010.000100"}""",
+                Encoding.UTF8,
+                "application/json")
+        })
+        {
+            YieldBeforeReadingContent = true
+        };
+
+        var client = CreateClient(handler, new SlackClientOptions
+        {
+            BotToken = "xoxb-test-token",
+            DefaultChannel = "C12345"
+        });
+
+        var response = await client.PostAsync(new Message("Async socket write test"));
+
+        response.Should().NotBeNull();
+        response!.IsSuccess.Should().BeTrue();
+        response.MessageId.Should().Be("1700000010.000100");
+        handler.LastRequestBody.Should().Contain("Async socket write test");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ViaBotToken_CallsChatUpdateAndPreservesContentAcrossAsyncYield()
+    {
+        var handler = new MockHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"ok":true,"channel":"C12345","ts":"1700000010.000100"}""",
+                Encoding.UTF8,
+                "application/json")
+        })
+        {
+            YieldBeforeReadingContent = true
+        };
+
+        var client = CreateClient(handler, new SlackClientOptions
+        {
+            BotToken = "xoxb-test-token",
+            DefaultChannel = "C12345"
+        });
+
+        var response = await client.UpdateAsync("1700000010.000100", new Message("🎬 Downloading *Inception* — 65%"));
+
+        response.Should().NotBeNull();
+        response!.IsSuccess.Should().BeTrue();
+        response.MessageId.Should().Be("1700000010.000100");
+        handler.LastRequest!.RequestUri!.ToString().Should().Be("https://slack.com/api/chat.update");
+
+        using var doc = JsonDocument.Parse(handler.LastRequestBody!);
+        doc.RootElement.GetProperty("channel").GetString().Should().Be("C12345");
+        doc.RootElement.GetProperty("ts").GetString().Should().Be("1700000010.000100");
+        doc.RootElement.GetProperty("text").GetString().Should().Be("🎬 Downloading *Inception* — 65%");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenBotTokenMissing_ReturnsNullGracefully()
+    {
+        var handler = new MockHttpMessageHandler(_ => throw new InvalidOperationException("Should not be called"));
+        var client = CreateClient(handler, new SlackClientOptions
+        {
+            WebhookUrl = "https://hooks.slack.com/services/T000/B000/XXXX"
+        });
+
+        var result = await client.UpdateAsync("1700000010.000100", new Message("Updated"));
+
+        result.Should().BeNull();
+    }
+
     private static IClientProvider<SlackClient> CreateClient(MockHttpMessageHandler handler, SlackClientOptions options)
     {
         var httpClient = new HttpClient(handler);

@@ -16,10 +16,15 @@ public sealed class MockHttpMessageHandler : HttpMessageHandler
 
     public HttpRequestMessage? LastRequest { get; private set; }
     public string? LastRequestBody { get; private set; }
+    public bool YieldBeforeReadingContent { get; set; }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         LastRequest = request;
+        if (YieldBeforeReadingContent)
+        {
+            await Task.Yield();
+        }
         if (request.Content != null)
         {
             LastRequestBody = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

@@ -69,6 +69,49 @@ public class SlackClient : IClientProvider<SlackClient>
     }
 
     /// <inheritdoc />
+    public async Task<ClientResponse?> UpdateAsync(
+        string messageId,
+        Message message,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(messageId);
+        ArgumentNullException.ThrowIfNull(message);
+
+        if (string.IsNullOrWhiteSpace(_options.BotToken))
+        {
+            _logger.LogDebug("SlackClient BotToken is not configured; skipping UpdateAsync.");
+            return null;
+        }
+
+        var channel = ResolveChannel(message.Channel);
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            return new ClientResponse
+            {
+                IsSuccess = false,
+                StatusCode = 400,
+                Error = "A Slack channel is required when updating a message with BotToken."
+            };
+        }
+
+        var payload = new SlackUpdatePayload
+        {
+            Channel = channel,
+            Ts = messageId.Trim(),
+            Text = message.Text,
+            Blocks = message.Blocks
+        };
+
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, BuildApiUri("chat.update"))
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions)
+        };
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.BotToken);
+
+        return await SendAndParseApiAsync(httpRequest, channel, parseMessages: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResponse?> ReadAsync(ReadRequest? request = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_options.BotToken))
@@ -104,7 +147,7 @@ public class SlackClient : IClientProvider<SlackClient>
         return await SendAndParseApiAsync(httpRequest, channel, parseMessages: true, cancellationToken).ConfigureAwait(false);
     }
 
-    private Task<ClientResponse> PostViaBotApiAsync(
+    private async Task<ClientResponse> PostViaBotApiAsync(
         Message message,
         string channel,
         CancellationToken cancellationToken)
@@ -125,7 +168,7 @@ public class SlackClient : IClientProvider<SlackClient>
         };
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.BotToken);
 
-        return SendAndParseApiAsync(httpRequest, channel, parseMessages: false, cancellationToken);
+        return await SendAndParseApiAsync(httpRequest, channel, parseMessages: false, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<ClientResponse> PostViaWebhookAsync(
@@ -287,6 +330,14 @@ public class SlackClient : IClientProvider<SlackClient>
         public string? ThreadTs { get; init; }
         public string? Username { get; init; }
         public string? IconEmoji { get; init; }
+        public IReadOnlyList<object>? Blocks { get; init; }
+    }
+
+    private sealed class SlackUpdatePayload
+    {
+        public string Channel { get; init; } = string.Empty;
+        public string Ts { get; init; } = string.Empty;
+        public string Text { get; init; } = string.Empty;
         public IReadOnlyList<object>? Blocks { get; init; }
     }
 
