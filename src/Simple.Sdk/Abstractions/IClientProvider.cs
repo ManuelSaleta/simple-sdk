@@ -18,6 +18,17 @@ public interface IClientProvider<TClient> where TClient : class
     Task<ClientResponse?> PostAsync(Message message, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Updates an existing message in-place (e.g. Slack <c>chat.update</c>) using its provider-assigned <paramref name="messageId"/>.
+    /// Returns <see langword="null"/> when the client is not configured or does not support in-place updates.
+    /// </summary>
+    /// <param name="messageId">Provider-assigned message identifier (e.g. Slack <c>ts</c> returned by <see cref="PostAsync"/>).</param>
+    /// <param name="message">The updated message payload (channel, text, blocks).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="ClientResponse"/> describing the result, or <see langword="null"/> if unconfigured/unsupported.</returns>
+    Task<ClientResponse?> UpdateAsync(string messageId, Message message, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ClientResponse?>(null);
+
+    /// <summary>
     /// Reads messages from the configured destination.
     /// Returns <see langword="null"/> when the client is not configured for reading.
     /// </summary>

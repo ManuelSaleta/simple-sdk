@@ -18,8 +18,9 @@ dotnet add package Simple.Sdk
 
 - **`IClientProvider<TClient>`** generic abstraction exposing:
   - `Task<ClientResponse?> PostAsync(Message message, CancellationToken cancellationToken = default)`
+  - `Task<ClientResponse?> UpdateAsync(string messageId, Message message, CancellationToken cancellationToken = default)`
   - `Task<ClientResponse?> ReadAsync(ReadRequest? request = null, CancellationToken cancellationToken = default)`
-- **`SlackClient`** supporting both **Incoming Webhooks** and **Bot Token (`chat.postMessage`, `conversations.history`, `conversations.replies`)**.
+- **`SlackClient`** supporting both **Incoming Webhooks** and **Bot Token (`chat.postMessage`, `chat.update`, `conversations.history`, `conversations.replies`)**.
 - **Graceful no-op** when unconfigured (returns `null` instead of throwing).
 - **Zero third-party Slack SDK bloat** — built directly on `HttpClient` + `System.Text.Json`.
 - **DI Helper**: `services.AddSlackClient(...)` via delegate, `SlackClientOptions`, or `IConfiguration`.
