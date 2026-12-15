@@ -295,6 +295,43 @@ public class SlackClientTests
         result.Should().BeNull();
     }
 
+    [Fact]
+    public async Task PostAsync_WhenBotTokenReturnsMissingScopeAndWebhookConfigured_FallsBackToWebhook()
+    {
+        var seenUris = new List<string>();
+        var handler = new MockHttpMessageHandler(req =>
+        {
+            seenUris.Add(req.RequestUri!.ToString());
+            if (req.RequestUri.ToString().EndsWith("chat.postMessage", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"ok":false,"error":"missing_scope"}""", Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("ok", Encoding.UTF8, "text/plain")
+            };
+        });
+
+        var client = CreateClient(handler, new SlackClientOptions
+        {
+            BotToken = "xoxb-missing-chat-write",
+            WebhookUrl = "https://hooks.slack.com/services/T000/B000/FALLBACK",
+            DefaultChannel = "C12345"
+        });
+
+        var response = await client.PostAsync(new Message("Fallback notification"));
+
+        response.Should().NotBeNull();
+        response!.IsSuccess.Should().BeTrue();
+        seenUris.Should().Equal(
+            "https://slack.com/api/chat.postMessage",
+            "https://hooks.slack.com/services/T000/B000/FALLBACK");
+    }
+
     private static IClientProvider<SlackClient> CreateClient(MockHttpMessageHandler handler, SlackClientOptions options)
     {
         var httpClient = new HttpClient(handler);
