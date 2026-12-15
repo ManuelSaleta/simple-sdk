@@ -62,7 +62,18 @@ public class SlackClient : IClientProvider<SlackClient>
                 };
             }
 
-            return await PostViaBotApiAsync(message, channel, cancellationToken).ConfigureAwait(false);
+            var botResponse = await PostViaBotApiAsync(message, channel, cancellationToken).ConfigureAwait(false);
+            if (!botResponse.IsSuccess &&
+                !string.IsNullOrWhiteSpace(_options.WebhookUrl) &&
+                botResponse.Error is "missing_scope" or "not_in_channel")
+            {
+                _logger.LogInformation(
+                    "Slack BotToken lacks scope/membership ({Error}); falling back to configured Incoming Webhook.",
+                    botResponse.Error);
+                return await PostViaWebhookAsync(message, channel, cancellationToken).ConfigureAwait(false);
+            }
+
+            return botResponse;
         }
 
         return await PostViaWebhookAsync(message, channel, cancellationToken).ConfigureAwait(false);
@@ -108,7 +119,15 @@ public class SlackClient : IClientProvider<SlackClient>
         };
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.BotToken);
 
-        return await SendAndParseApiAsync(httpRequest, channel, parseMessages: false, cancellationToken).ConfigureAwait(false);
+        var updateResponse = await SendAndParseApiAsync(httpRequest, channel, parseMessages: false, cancellationToken).ConfigureAwait(false);
+        if (!updateResponse.IsSuccess &&
+            !string.IsNullOrWhiteSpace(_options.WebhookUrl) &&
+            updateResponse.Error is "missing_scope" or "not_in_channel")
+        {
+            return null;
+        }
+
+        return updateResponse;
     }
 
     /// <inheritdoc />
